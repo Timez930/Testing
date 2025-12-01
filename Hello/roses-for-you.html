@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Soft Sakura Garden — Happy 20th</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky1: #fff7fb;
+    --sky2: #ffedf4;
+    --dawn: #ffeef6;
+    --tree1: #ffd6e8;
+    --petal: #ffc6dd;
+    --rose-red: #e94b6b;
+    --stem: #2e7a45;
+    --grass: #2e8a5a;
+    --fg-grass: #1f6b45;
+    --card-bg: rgba(255,255,255,0.9);
+  }
+
+  html,body{height:100%; margin:0; font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; background:linear-gradient(180deg,var(--sky1) 0%, var(--sky2) 100%); overflow:hidden; color:#062;}
+
+/* Center message */
+.center {
+  position:fixed;
+  left:50%;
+  top:6.5vh;
+  transform:translateX(-50%);
+  z-index:120;
+  width:min(900px,92%);
+  padding:18px 22px;
+  border-radius:14px;
+  background:var(--card-bg);
+  box-shadow:0 20px 50px rgba(10,20,16,0.12);
+  text-align:center;
+}
+.center h1{ margin:0; font-weight:700; font-size:clamp(20px,3.4vw,36px); color:#2a2a2a; letter-spacing:-0.02em;}
+.center p{ margin:8px 0 0; color:#3a3a3a; opacity:0.9; font-weight:500; }
+
+/* Main scene layers */
+.scene { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+/* distant soft sakura orchard (SVG) */
+.bg-sakura { position:fixed; inset:0; z-index:1; pointer-events:none; }
+
+/* mid-ground clouds / fog for depth */
+.fog { position:fixed; left:0; right:0; bottom:18vh; height:50vh; z-index:14; pointer-events:none; }
+
+/* foreground grass (SVG) */
+.fg-grass { position:fixed; left:0; right:0; bottom:0; height:36vh; z-index:40; pointer-events:none; }
+
+/* Roses container (foreground) */
+#roses { position:fixed; inset:0; z-index:60; pointer-events:none; }
+
+/* Each planted rose */
+.rose {
+  position:absolute;
+  transform-origin: center bottom;
+  width:64px;
+  height:auto;
+  will-change: transform, left, top;
+  pointer-events:none;
+  filter: drop-shadow(0 10px 18px rgba(12,16,12,0.15));
+}
+
+/* Long stems: visually longer */
+.rose svg { display:block; width:100%; height:auto; }
+
+/* gentle ground shadow under roses */
+.rose .shadow {
+  opacity:0.12;
+  filter: blur(6px);
+}
+
+/* falling petals layer */
+#petals { position:fixed; inset:0; z-index:30; pointer-events:none; }
+
+/* individual petal appearance (js sets transform/opacity/scale) */
+.petal {
+  position:absolute;
+  width:18px;
+  height:14px;
+  background:var(--petal);
+  border-radius:60% 40% 60% 40%;
+  box-shadow: 0 2px 8px rgba(255,160,185,0.22);
+  pointer-events:none;
+  transform-origin:center;
+  will-change: transform, opacity;
+}
+
+/* subtle vignette */
+.vignette {
+  position:fixed; inset:0; z-index:200; pointer-events:none;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.06) 100%);
+  mix-blend-mode:multiply; opacity:0.6;
+}
+
+/* make page responsive */
+@media (max-width:720px){
+  .rose { width:48px; }
+  .petal { width:12px; height:9px; }
+  .center{ top:4vh; padding:12px; }
+}
+</style>
+</head>
+<body>
+
+  <!-- Soft sakura orchard in background (more realistic trees) -->
+  <svg class="bg-sakura" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff9fb"/>
+        <stop offset="1" stop-color="#fff0f6"/>
+      </linearGradient>
+
+      <!-- soft atmospheric blur -->
+      <filter id="treeBlur" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="14" />
+      </filter>
+
+      <!-- sakura canopy gradients -->
+      <radialGradient id="canopyPink" cx="50%" cy="40%">
+        <stop offset="0" stop-color="#ffe6f3" stop-opacity="1"/>
+        <stop offset="1" stop-color="#ffbad7" stop-opacity="0.85"/>
+      </radialGradient>
+
+      <radialGradient id="canopyDeep" cx="50%" cy="40%">
+        <stop offset="0" stop-color="#ffd8e9" stop-opacity="1"/>
+        <stop offset="1" stop-color="#ff9ebe" stop-opacity="0.85"/>
+      </radialGradient>
+
+      <!-- subtle tree trunk gradient -->
+      <linearGradient id="trunkGrad" x1="0" x2="1">
+        <stop offset="0" stop-color="#d9b9c3"/>
+        <stop offset="1" stop-color="#b0939c"/>
+      </linearGradient>
+    </defs>
+
+    <!-- sky -->
+    <rect width="1600" height="900" fill="url(#skyG)"/>
+
+    <!-- distant hills -->
+    <path d="M0 620 C260 540 520 510 800 560 C1080 610 1360 570 1600 600 L1600 900 L0 900 Z"
+          fill="#f6dff0" opacity="0.75"/>
+    <path d="M0 680 C300 610 560 580 820 620 C1100 660 1380 620 1600 660 L1600 900 L0 900 Z"
+          fill="#f9dce9" opacity="0.9"/>
+
+    <!-- REALISTIC SAKURA TREE LAYER -->
+    <g filter="url(#treeBlur)" opacity="0.92">
+
+      <!-- Tree 1 (left) -->
+      <g transform="translate(180,360) scale(1.25)">
+        <!-- trunk -->
+        <path d="M0 180 C-8 120 -10 80 -4 40 C2 10 6 0 10 0 C20 0 26 40 22 80 C18 120 28 150 32 180"
+              fill="url(#trunkGrad)" opacity="0.85"/>
+        <!-- canopy clusters -->
+        <ellipse cx="40" cy="0" rx="130" ry="75" fill="url(#canopyPink)" />
+        <ellipse cx="-40" cy="-20" rx="100" ry="70" fill="url(#canopyDeep)" opacity="0.9" />
+        <ellipse cx="0" cy="-60" rx="120" ry="80" fill="url(#canopyPink)" opacity="0.95"/>
+      </g>
+
+      <!-- Tree 2 (mid-left) -->
+      <g transform="translate(520,330) scale(1.35)">
+        <path d="M0 180 C-8 120 -10 80 -4 40 C2 10 6 0 10 0 C20 0 26 40 22 80 C18 120 28 150 32 180"
+              fill="url(#trunkGrad)" opacity="0.88"/>
+        <ellipse cx="20" cy="-20" rx="140" ry="78" fill="url(#canopyDeep)" opacity="0.95"/>
+        <ellipse cx="-50" cy="0" rx="110" ry="70" fill="url(#canopyPink)"/>
+        <ellipse cx="30" cy="-60" rx="150" ry="88" fill="url(#canopyPink)" opacity="0.9"/>
+      </g>
+
+      <!-- Tree 3 (right) -->
+      <g transform="translate(1020,360) scale(1.18)">
+        <path d="M0 180 C-6 120 -8 80 -4 40 C0 10 6 0 12 0 C20 0 26 40 22 80 C18 120 28 150 32 180"
+              fill="url(#trunkGrad)" opacity="0.85"/>
+        <ellipse cx="20" cy="-10" rx="120" ry="70" fill="url(#canopyPink)" />
+        <ellipse cx="-30" cy="-40" rx="90" ry="60" fill="url(#canopyDeep)" opacity="0.92"/>
+      </g>
+
+    </g>
+
+    <!-- floating soft highlights -->
+    <ellipse cx="1260" cy="120" rx="160" ry="80" fill="#fff7f7" opacity="0.6"/>
+    <ellipse cx="240" cy="80" rx="120" ry="60" fill="#fff8f9" opacity="0.55"/>
+  </svg>
+
+  <!-- Fog / mid-ground haze for depth -->
+  <svg class="fog" viewBox="0 0 1600 300" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fogG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0f4" stop-opacity="0.85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    <rect x="0" y="0" width="1600" height="300" fill="url(#fogG)"/>
+  </svg>
+
+  <!-- Foreground grass and soil -->
+  <svg class="fg-grass" viewBox="0 0 1600 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="soil" x1="0" x2="0"><stop offset="0" stop-color="#f8eaee"/><stop offset="1" stop-color="#f7e7f0"/></linearGradient>
+    </defs>
+    <path d="M0 64 C260 4 520 -10 800 36 C1080 80 1340 12 1600 48 L1600 360 L0 360 Z" fill="#fdf7f8" opacity="0.3"/>
+    <path d="M0 90 C260 26 520 8 800 64 C1080 120 1340 14 1600 70 L1600 360 L0 360 Z" fill="#dff4e6" opacity="0.6"/>
+    <path d="M0 140 C240 80 480 70 800 110 C1120 150 1360 90 1600 120 L1600 360 L0 360 Z" fill="#cdefd6" opacity="1"/>
+    <!-- subtle lawn texture -->
+    <g transform="translate(0,200)" opacity="0.85" fill="#bfe6c4">
+      <ellipse cx="340" cy="36" rx="260" ry="68" opacity="0.05"></ellipse>
+      <ellipse cx="980" cy="18" rx="320" ry="88" opacity="0.06"></ellipse>
+    </g>
+  </svg>
+
+  <!-- Petals layer -->
+  <div id="petals" aria-hidden="true"></div>
+
+  <!-- Roses container (clear foreground) -->
+  <div id="roses" aria-hidden="false"></div>
+
+  <!-- Center message (click to release roses) -->
+  <div class="center" role="dialog" aria-label="Birthday message" id="center">
+    <h1>Happy 20th Birthday, Baba ! ❤️</h1>
+    <p>May this new year be soft, bright, and full of petals. I love you — always in all ways !</p>
+  </div>
+
+  <div class="vignette" aria-hidden="true"></div>
+
+<script>
+/* -------------------------
+   Helpful utilities
+   ------------------------- */
+const rnd = (a,b) => Math.random()*(b-a)+a;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const vw = v => window.innerWidth * (v/100);
+const vh = v => window.innerHeight * (v/100);
+
+/* -------------------------
+   Create 20 realistic roses
+   - visually: larger head, long slightly curved stem, leaf
+   - planted at ground (random x along lower band)
+   - each has physics: sway based on wind
+   ------------------------- */
+const NUM_ROSES = 20;
+const rosesWrap = document.getElementById('roses');
+
+function makeRoseElement(size=64){
+  // returns a DOM element .rose with svg markup sized to `size`
+  const el = document.createElement('div');
+  el.className = 'rose';
+  el.style.width = size + 'px';
+
+  // SVG markup: rose head layered petals + long stem + leaf + ground shadow
+  const svg = `
+  <svg viewBox="0 0 80 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <radialGradient id="petalGrad" cx="35%" cy="30%">
+        <stop offset="0" stop-color="#ffd7e6" />
+        <stop offset="0.22" stop-color="#ffc0d6" />
+        <stop offset="1" stop-color="#ff6b8f" />
+      </radialGradient>
+      <linearGradient id="stemGrad" x1="0" x2="1">
+        <stop offset="0" stop-color="#2f8b53"/>
+        <stop offset="1" stop-color="#1f6b3f"/>
+      </linearGradient>
+      <filter id="softShadow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feOffset dx="0" dy="6" result="o"/>
+        <feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    <!-- head (cluster of soft petal shapes) -->
+    <g transform="translate(40,44)">
+      <ellipse rx="18" ry="14" fill="url(#petalGrad)" opacity="1" />
+      <path d="M-3,-6 C8,-18 20,-14 18,-2 C12,-6 6,-6 -3,-6 Z" fill="#ff9fb2" opacity="0.95"/>
+      <path d="M-12,-2 C-8,-14 0,-18 8,-12 C-6,-8 -4,-2 -12,-2 Z" fill="#ff8aa2" opacity="0.96"/>
+      <circle cx="6" cy="0" r="4" fill="#ffd0df" opacity="0.95"/>
+    </g>
+
+    <!-- stem (long curved) -->
+    <g transform="translate(40,72)">
+      <path d="M0 0 C2 28 6 78 4 118 C2 150 0 170 0 170" stroke="url(#stemGrad)" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <!-- leaf -->
+      <path d="M0 38 C-18 44 -26 54 -6 56 C6 54 12 44 0 38 Z" fill="#2b8b53" opacity="0.95" transform="rotate(-12)"/>
+    </g>
+
+    <!-- ground shadow -->
+    <ellipse class="shadow" cx="40" cy="190" rx="20" ry="6" fill="#000" opacity="0.12" />
+  </svg>
+  `;
+  el.innerHTML = svg;
+  return el;
+}
+
+// place roses across bottom band (random x across 12vw..88vw, y anchored to foreground band)
+const bandTop = 60; // percent from top where roses will be (approx)
+for(let i=0;i<NUM_ROSES;i++){
+  const size = rnd(48,86); // width in px
+  const r = makeRoseElement(size);
+  // distribute horizontally but leave margins
+  const x = rnd(6,94);
+  // a bit of vertical jitter so they sit naturally in the grass band
+  const y = rnd(66,82);
+  r.style.left = x + 'vw';
+  r.style.top = y + 'vh';
+  rosesWrap.appendChild(r);
+
+  // store physics state
+  r.dataset.windX = 0;
+  r.dataset.phase = Math.random()*Math.PI*2;
+  r.dataset.swayAmp = rnd(3,9); // degrees max
+  r.dataset.swaySpeed = rnd(0.45,1.6); // speed factor
+}
+
+/* -------------------------
+   Falling sakura petals
+   - each petal is an element with properties for physics
+   - spawn continuously with random size, rotation speed, depth (scale & speed)
+   ------------------------- */
+const petalsWrap = document.getElementById('petals');
+const PETAL_MAX = 160; // active petals
+const petals = new Set();
+
+function spawnPetal(initialX=null, initialY=null, depth=1){
+  const el = document.createElement('div');
+  el.className = 'petal';
+  const s = rnd(0.55,1.25) * depth;
+  el.style.width = (18 * s) + 'px';
+  el.style.height = (14 * s) + 'px';
+  // coloration variation
+  el.style.background = `linear-gradient(180deg, rgba(255,210,230,${0.95 - depth*0.15}) 0%, rgba(255,150,190,${0.9 - depth*0.15}) 100%)`;
+  // initial position
+  const startX = initialX !== null ? initialX : rnd(0,100);
+  el._x = (startX/100) * window.innerWidth;
+  el._y = initialY !== null ? initialY : -rnd(10,6) * (window.innerHeight/100) * 10;
+  // velocity
+  el._vx = rnd(-10, 20) * depth; // horizontal px/sec
+  el._vy = rnd(30, 80) * depth; // vertical px/sec
+  // rotation
+  el._rot = rnd(0,360);
+  el._rotSpeed = rnd(-90,90) * depth; // deg/sec
+  // drag slightly
+  el._friction = 0.995 - (depth*0.003);
+  // lifetime scale (fade)
+  el._alpha = 1;
+
+  // depth factor used for blur / opacity
+  el._depth = depth;
+
+  // initial transforms
+  el.style.left = '0px';
+  el.style.top = '0px';
+  el.style.opacity = el._alpha;
+  petalsWrap.appendChild(el);
+  petals.add(el);
+  return el;
+}
+
+// maintain petal count
+function ensurePetals(){
+  if (petals.size < PETAL_MAX) {
+    const needed = PETAL_MAX - petals.size;
+    for(let i=0;i<needed;i++){
+      // spawn at random x with depth bias
+      const depth = rnd(0.6,1.2);
+      spawnPetal(rnd(0,100), rnd(-20, -5), depth);
+    }
+  }
+}
+
+/* -------------------------
+   Wind system (global)
+   - gentle oscillating wind with gusts
+   - roses sway reacting to wind
+   - petals are influenced by wind vx
+   ------------------------- */
+let wind = { x: 6, targetX: 6, lastGustTime: 0 };
+
+function updateWind(now){
+  // gentle base oscillation (diurnal)
+  const base = Math.sin(now/7000) * 6; // -6..6
+  // small random gusts occasionally
+  if (now - wind.lastGustTime > 7000 && Math.random() < 0.015){
+    wind.targetX = rnd(-40, 40);
+    wind.lastGustTime = now;
+    setTimeout(()=> { wind.targetX = rnd(-6, 12); }, 2000 + Math.random()*3000);
+  }
+  // smooth approach
+  wind.x += (wind.targetX - wind.x) * 0.02;
+  // blend base oscillation
+  wind.x = wind.x * 0.85 + base*0.15;
+}
+
+/* -------------------------
+   Animation loop
+   - update petals positions and rotation
+   - update rose sway based on wind + individual sway
+   ------------------------- */
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(40, now - last) / 1000; // seconds
+  last = now;
+
+  updateWind(now);
+
+  // update roses: apply sway based on wind + intrinsic phase
+  document.querySelectorAll('.rose').forEach(r => {
+    const phase = parseFloat(r.dataset.phase);
+    const swayAmp = parseFloat(r.dataset.swayAmp);
+    const swaySpeed = parseFloat(r.dataset.swaySpeed);
+    // intrinsic sway
+    const intrinsic = Math.sin(phase + now/1000 * swaySpeed) * swayAmp;
+    // wind contribution scaled with distance / size
+    const windEffect = wind.x * 0.15 * (r.clientWidth/72);
+    const angle = intrinsic + windEffect;
+    r.style.transform = `translateZ(0) rotate(${angle}deg)`;
+    // small root movement (subtle)
+    r.style.top = (parseFloat(r.style.top) + Math.sin((phase + now/800) * 0.6) * 0.02) + 'vh';
+  });
+
+  // update petals
+  petals.forEach(el => {
+    // apply velocity influenced by wind
+    el._vx += (wind.x * 0.35) * dt;
+    el._vx *= el._friction;
+    // gravity-ish vertical acceleration
+    el._vy += 24 * dt * (1 + (el._depth-0.8));
+    el._x += el._vx * dt;
+    el._y += el._vy * dt;
+    el._rot += el._rotSpeed * dt;
+
+    // transform
+    el.style.transform = `translate3d(${el._x}px, ${el._y}px, 0) rotate(${el._rot}deg) scale(${el._depth})`;
+    // fade in near bottom when hitting ground
+    if (el._y > window.innerHeight * 0.74) {
+      el._alpha -= 0.02;
+    } else if (el._y > window.innerHeight * 0.55) {
+      el._alpha = Math.min(1, el._alpha);
+    }
+    el.style.opacity = clamp(el._alpha, 0, 1);
+
+    // remove when offscreen or fully faded
+    if (el._y > window.innerHeight + 120 || el._alpha <= 0.02 || el._x < -200 || el._x > window.innerWidth + 200) {
+      petals.delete(el);
+      el.remove();
+    }
+  });
+
+  // keep enough petals alive
+  ensurePetals();
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* -------------------------
+   Click center to release a rose shower near foreground
+   ------------------------- */
+const center = document.getElementById('center');
+center.addEventListener('click', () => {
+  // spawn some larger petals and a few short-range falling roses
+  for (let i=0;i<22;i++){
+    const depth = rnd(0.8,1.2);
+    spawnPetal(50 + rnd(-20,20), vh(30) * (rnd(0.95,1.05)), depth);
+  }
+  // gentle ground ripple (visual only): scale a random subset of roses slightly
+  const all = Array.from(document.querySelectorAll('.rose'));
+  const sample = all.sort(()=>0.5 - Math.random()).slice(0,6);
+  sample.forEach(r => {
+    r.animate([{transform:r.style.transform},{transform:`${r.style.transform} scale(0.98)`},{transform:r.style.transform}], {duration:450, easing:'ease-out'});
+  });
+});
+
+/* -------------------------
+   Responsiveness & initial petal seeding
+   ------------------------- */
+function onResize(){
+  // Re-seed roses positions to ensure visible placement (keeps top-anchored)
+  const all = document.querySelectorAll('.rose');
+  all.forEach(r=>{
+    // nudge top to be within the grass band if outside after resize
+    let topV = parseFloat(r.style.top);
+    topV = clamp(topV, 60, 86);
+    r.style.top = topV + 'vh';
+  });
+}
+
+window.addEventListener('resize', onResize);
+
+/* -------------------------
+   Initialize roses (ensure visible and stems longer)
+   ------------------------- */
+(function init(){
+  // Clear any existing (safety)
+  rosesWrap.innerHTML = '';
+
+  // We will plant roses in a slightly curved row along the foreground band
+  // Create a gentle curve using sin to vary top position
+  const marginL = 6, marginR = 94;
+  for (let i=0;i<NUM_ROSES;i++){
+    const px = marginL + (i/(NUM_ROSES-1))*(marginR - marginL);
+    // jitter a bit for natural feel
+    const x = px + rnd(-3.2, 3.2);
+    const // vary size: larger near center
+      size = 48 + Math.abs(Math.sin((i/NUM_ROSES)*Math.PI))*56 + rnd(-6,6);
+    const el = makeRoseElement(size);
+    el.style.left = x + 'vw';
+    // top anchored to foreground; vary with a gentle curve
+    const baseTop = 70 + Math.sin((i/NUM_ROSES)*Math.PI*1.2)*6;
+    el.style.top = (baseTop + rnd(-1.8, 1.8)) + 'vh';
+    // Add subtle drop shadow scale
+    el.querySelector('.shadow').style.opacity = 0.12 + (size/140)*0.08;
+    rosesWrap.appendChild(el);
+    // store small randoms for sway recorded earlier
+    el.dataset.phase = Math.random()*Math.PI*2;
+    el.dataset.swayAmp = rnd(4,9);
+    el.dataset.swaySpeed = rnd(0.6,1.6);
+  }
+
+  // seed initial petals
+  for (let i=0;i<120;i++){
+    spawnPetal(rnd(0,100), rnd(-160, -6), rnd(0.6,1.1));
+  }
+  ensurePetals();
+})();
+
+</script>
+</body>
+</html>
